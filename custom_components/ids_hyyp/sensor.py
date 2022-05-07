@@ -10,13 +10,14 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DATA_COORDINATOR, DOMAIN
 from .coordinator import HyypDataUpdateCoordinator
-from .entity import HyypEntity
+from .entity import HyypSiteEntity
 
 PARALLEL_UPDATES = 1
 
 SENSOR_TYPES: dict[str, SensorEntityDescription] = {
-    "dateTime": SensorEntityDescription(key="dateTime"),
-    "eventName": SensorEntityDescription(key="eventName"),
+    "lastNoticeTime": SensorEntityDescription(key="lastNoticeTime"),
+    "lastNoticeName": SensorEntityDescription(key="lastNoticeName"),
+    "imei": SensorEntityDescription(key="imei"),
 }
 
 
@@ -30,31 +31,34 @@ async def async_setup_entry(
 
     async_add_entities(
         [
-            HyypSensor(coordinator, partition_id, sensor)
-            for partition_id in coordinator.data
-            for sensor in coordinator.data[partition_id]["lastNotification"].keys()
+            HyypSensor(coordinator, site_id, sensor)
+            for site_id in coordinator.data
+            for sensor, value in coordinator.data[site_id].items()
+            if sensor in SENSOR_TYPES
+            if value is not None
         ]
     )
 
 
-class HyypSensor(HyypEntity, SensorEntity):
+class HyypSensor(HyypSiteEntity, SensorEntity):
     """Representation of a IDS Hyyp sensor."""
 
     coordinator: HyypDataUpdateCoordinator
 
     def __init__(
-        self, coordinator: HyypDataUpdateCoordinator, partition_id: str, sensor: str
+        self,
+        coordinator: HyypDataUpdateCoordinator,
+        site_id: int,
+        sensor: str,
     ) -> None:
         """Initialize the sensor."""
-        super().__init__(coordinator, partition_id)
+        super().__init__(coordinator, site_id)
         self._sensor_name = sensor
-        self._attr_name = (
-            f"{self.data['site'][self._site_id]['name']} Last Event {sensor.title()}"
-        )
-        self._attr_unique_id = f"{self._site_id}_{partition_id}_{sensor}"
+        self._attr_name = f"{self.data['name']} {sensor.title()}"
+        self._attr_unique_id = f"{self._site_id}_{sensor}"
         self.entity_description = SENSOR_TYPES[sensor]
 
     @property
     def native_value(self) -> Any:
         """Return the state of the sensor."""
-        return self.data["lastNotification"][self._sensor_name]
+        return self.data[self._sensor_name]
