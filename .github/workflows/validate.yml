@@ -1,5 +1,8 @@
 name: Validate
 
+# GitHub-only: these actions rely on GitHub-hosted runners and APIs.
+# Forgejo runs .forgejo/workflows/compile.yml instead.
+
 on:
   push:
   pull_request:
@@ -10,6 +13,7 @@ on:
 jobs:
   compile:
     name: Byte-compile
+    if: github.server_url == 'https://github.com'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,6 +25,7 @@ jobs:
 
   hassfest:
     name: Hassfest
+    if: github.server_url == 'https://github.com'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,6 +33,7 @@ jobs:
 
   hacs:
     name: HACS
+    if: github.server_url == 'https://github.com'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

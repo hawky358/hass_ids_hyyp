@@ -1,0 +1,25 @@
+name: Compile
+
+# Forgejo-native check. Forgejo uses .forgejo/workflows when it exists and
+# ignores .github/workflows, which hold the GitHub-only hassfest/HACS checks.
+on:
+  push:
+  pull_request:
+
+jobs:
+  compile:
+    name: Byte-compile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure Python is available
+        run: command -v python3 || (apt-get update && apt-get install -y python3)
+      - name: Compile all modules
+        run: python3 -m compileall -q custom_components
+      - name: Validate JSON files
+        run: |
+          for f in custom_components/ids_hyyp/manifest.json \
+                   custom_components/ids_hyyp/strings.json \
+                   custom_components/ids_hyyp/translations/en.json hacs.json; do
+            python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$f" && echo "$f ok"
+          done

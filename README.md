@@ -213,6 +213,26 @@ Support, updates, bugfixes, features, etc. will be limited, but I will help wher
 
 ---
 # Changelog:
+**Version 1.10.0**
+- **Zone device classes are now configured per zone** under the integration's **Configure** screen
+  (none / door / motion / window / garage door / opening / smoke / gas / moisture / vibration).
+  The old hardcoded zone-name mapping has been removed.
+    - **Action needed after updating:** open **Configure** and set the class for each zone
+      (e.g. doors → `door`, PIRs → `motion`), otherwise zones show as plain on/off sensors.
+- Alarm panel now exposes the latest arm/disarm failure reason from IDS as attributes:
+  `last_arm_failure_reason`, `last_arm_failure_title`, `last_arm_failure_time`.
+- Fixed the zone bypass switch: on/off now only send a command when the panel state actually
+  needs to change, so the switch can no longer flip the wrong way. `ON` = bypassed, `OFF` = active.
+- Fixed an error message that showed `{self._attr_name}` literally on a failed un-bypass.
+- The FCM push listener and HTTP session are now shut down when the integration is unloaded or
+  reloaded (previously the listener thread was left running).
+- Saved arm/bypass codes are kept when editing options instead of being cleared.
+- Tolerate older config entries without stored FCM credentials.
+- Cosmetic: fixed the "Connect to IDS Hyypz" title typo and the trailing colon in the
+  armed-status sensor name.
+- Added CI validation (byte-compile, hassfest, HACS) and HACS / manual install instructions.
+
+
 **Version 1.9.0**
 - Added Panic button
     - `button.[site]_panic_button`
