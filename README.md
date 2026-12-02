@@ -2,19 +2,40 @@
 IDS Hyyp integration for Home Assistant
 
 
-![Release](https://img.shields.io/github/v/release/hawky358/hass_ids_hyyp?label=Main%20Release)
-![Test Version](https://img.shields.io/github/v/release/hawky358/hass_ids_hyyp?label=Test%20version&color=f48041&include_prereleases)
+![Release](https://img.shields.io/github/v/release/toadee/hass_ids_hyyp?label=Main%20Release)
+![Test Version](https://img.shields.io/github/v/release/toadee/hass_ids_hyyp?label=Test%20version&color=f48041&include_prereleases)
+![Validate](https://github.com/toadee/hass_ids_hyyp/actions/workflows/validate.yml/badge.svg)
 
 ![Installs](https://img.shields.io/badge/dynamic/json?color=41BDF5&logo=home-assistant&label=integration%20usage&suffix=%20installs&cacheSeconds=86400&url=https://analytics.home-assistant.io/custom_integrations.json&query=$.ids_hyyp.total)
 
+> This is a fork of [hawky358/hass_ids_hyyp](https://github.com/hawky358/hass_ids_hyyp) with additional
+> fixes and improvements.
 
 # TOC
+- [Installation](#installation)
 - [Features](#features)
 - [Examples](#examples)
 - [About](#about)
     - [Help](#help)
     - [Requests](#requests)
 - [Changelog](#changelog)
+
+# Installation
+
+## HACS (recommended)
+1. In Home Assistant, open **HACS → Integrations**.
+2. Open the **⋮** menu (top right) → **Custom repositories**.
+3. Add `https://github.com/toadee/hass_ids_hyyp` with category **Integration**.
+4. Install **IDS Hyyp**, then restart Home Assistant.
+5. Add the integration under **Settings → Devices & Services → Add Integration → IDS Hyyp**
+   and sign in with your IDS Hyyp / ADT SecureHome account.
+
+## Manual
+Copy `custom_components/ids_hyyp/` into your Home Assistant `config/custom_components/`
+directory and restart Home Assistant.
+
+After adding the integration, use its **Configure** screen to set each zone's device class
+(door, motion, window, …) and, optionally, saved arm/bypass codes and the poll interval.
 
 # Features
 
