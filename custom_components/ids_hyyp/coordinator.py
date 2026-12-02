@@ -34,7 +34,7 @@ class HyypDataUpdateCoordinator(DataUpdateCoordinator):
         update_interval = timedelta(seconds=update_time)
         self.push_notification_entity_callback_methods = []
         self.poll_interval_callback_method = None
-        self._arm_fail_cause_callback_method = None
+        self._arm_fail_cause_callback_methods = []
         self.hass = hass
         self.entry = entry
         
@@ -85,9 +85,10 @@ class HyypDataUpdateCoordinator(DataUpdateCoordinator):
             short_json = data["notification"]
             if isinstance(short_json, str):
                 short_json = json.loads(short_json)
-            short_json["timestamp"] = time.time() 
-            message = json.dumps(short_json)        
-            self._arm_fail_cause_callback_method(message)
+            short_json["timestamp"] = time.time()
+            message = json.dumps(short_json)
+            for callback in self._arm_fail_cause_callback_methods:
+                callback(message)
         except KeyError:
             return
         
@@ -98,7 +99,7 @@ class HyypDataUpdateCoordinator(DataUpdateCoordinator):
         self.poll_interval_callback_method = callback
         
     def _register_arm_fail_cause_callback(self, callback):
-        self._arm_fail_cause_callback_method = callback       
+        self._arm_fail_cause_callback_methods.append(callback)
         
 
     def _generic_callback_for_data_from_api(self, data):

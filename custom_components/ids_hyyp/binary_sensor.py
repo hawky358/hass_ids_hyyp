@@ -12,9 +12,13 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DATA_COORDINATOR, DOMAIN
+import logging
+
+from .const import CONF_ZONE_DEVICE_CLASSES, DATA_COORDINATOR, DOMAIN
 from .coordinator import HyypDataUpdateCoordinator
 from .entity import HyypPartitionEntity, HyypSiteEntity
+
+_LOGGER = logging.getLogger(__name__)
 
 BINARY_SENSOR_TYPES: dict[str, BinarySensorEntityDescription] = {
     "isMaster": BinarySensorEntityDescription(key="isMaster"),
@@ -25,18 +29,18 @@ BINARY_SENSOR_TYPES: dict[str, BinarySensorEntityDescription] = {
     ),
 }
 
-# The IDS API does not provide a reliable sensor hardware/type field.
-# These are per-panel mappings based on the installed physical hardware.
-ZONE_DEVICE_CLASSES_BY_NAME: dict[str, BinarySensorDeviceClass | None] = {
-    "FRONT DOOR": BinarySensorDeviceClass.DOOR,
-    "BACK SLIDER": BinarySensorDeviceClass.DOOR,
-    "LOUNGE": BinarySensorDeviceClass.MOTION,
-    "MBED KITCHEN": BinarySensorDeviceClass.MOTION,
-    "NURSARY": BinarySensorDeviceClass.MOTION,
-    "OFFICE": BinarySensorDeviceClass.MOTION,
-}
-
 PARALLEL_UPDATES = 1
+
+
+def _resolve_device_class(value: str | None) -> BinarySensorDeviceClass | None:
+    """Map a stored option string to a BinarySensorDeviceClass, or None."""
+    if not value or value == "none":
+        return None
+    try:
+        return BinarySensorDeviceClass(value)
+    except ValueError:
+        _LOGGER.warning("Unknown zone device class %r, ignoring", value)
+        return None
 
 
 async def async_setup_entry(
@@ -60,10 +64,20 @@ async def async_setup_entry(
         ]
     )
 
-    # One current-state binary sensor for every IDS zone.
+    # One current-state binary sensor for every IDS zone. Device classes come
+    # from the per-zone options (Configure -> zone device class), not from code.
+    zone_device_classes: dict[str, str] = entry.options.get(
+        CONF_ZONE_DEVICE_CLASSES, {}
+    )
     async_add_entities(
         [
-            HyypZoneStatusSensor(coordinator, site_id, partition_id, zone_id)
+            HyypZoneStatusSensor(
+                coordinator,
+                site_id,
+                partition_id,
+                zone_id,
+                _resolve_device_class(zone_device_classes.get(zone_id)),
+            )
             for site_id, site_data in coordinator.data.items()
             for partition_id, partition_data in site_data.get("partitions", {}).items()
             for zone_id in partition_data.get("zones", {})
@@ -106,6 +120,7 @@ class HyypZoneStatusSensor(HyypPartitionEntity, BinarySensorEntity):
         site_id: int,
         partition_id: int,
         zone_id: str,
+        device_class: BinarySensorDeviceClass | None = None,
     ) -> None:
         """Initialize the zone status sensor."""
         super().__init__(coordinator, site_id, partition_id)
@@ -119,10 +134,8 @@ class HyypZoneStatusSensor(HyypPartitionEntity, BinarySensorEntity):
             f"{self._site_id}_{self._partition_id}_{self._zone_id}_status"
         )
 
-        if zone_name.strip().upper() in ZONE_DEVICE_CLASSES_BY_NAME:
-            device_class = ZONE_DEVICE_CLASSES_BY_NAME[zone_name.strip().upper()]
-            if device_class is not None:
-                self._attr_device_class = device_class
+        if device_class is not None:
+            self._attr_device_class = device_class
 
     @property
     def _zone_data(self) -> dict[str, Any]:

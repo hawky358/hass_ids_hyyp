@@ -45,3 +45,21 @@ SERVICE_STAY_PROFILE_ARM = "stay_profile_arm"
 ATTR_BYPASS_CODE = "bypass_code"
 ATTR_ARM_CODE = "arm_code"
 
+# Per-zone binary_sensor device-class overrides, stored in the options flow as
+# {zone_id: device_class_string}. Replaces the old hardcoded name->class map.
+CONF_ZONE_DEVICE_CLASSES = "zone_device_classes"
+
+# Device classes offered per zone in the options flow ("none" clears it).
+ZONE_DEVICE_CLASS_OPTIONS = [
+    "none",
+    "motion",
+    "door",
+    "window",
+    "garage_door",
+    "opening",
+    "smoke",
+    "gas",
+    "moisture",
+    "vibration",
+]
+

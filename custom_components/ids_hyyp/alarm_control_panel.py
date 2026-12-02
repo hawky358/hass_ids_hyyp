@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import logging
+from typing import Any
+
 from homeassistant.components.alarm_control_panel import (
     AlarmControlPanelEntity,
     AlarmControlPanelEntityFeature,
@@ -18,6 +22,8 @@ from pyhyypapihawkmod.exceptions import HTTPError, HyypApiError
 from .const import ATTR_ARM_CODE, DATA_COORDINATOR, DOMAIN
 from .coordinator import HyypDataUpdateCoordinator
 from .entity import HyypPartitionEntity
+
+_LOGGER = logging.getLogger(__name__)
 
 PARALLEL_UPDATES = 1
 async def async_setup_entry(
@@ -62,16 +68,46 @@ class HyypAlarm(HyypPartitionEntity, AlarmControlPanelEntity):
         self._arm_code = arm_code
         self._attr_unique_id = f"{self._site_id}_{partition_id}"
         self._attr_code_arm_required = not bool(arm_code)
+        self._last_arm_failure: dict[str, Any] | None = None
         self._arm_home_profile_id = (
             (list(self.partition_data["stayProfiles"])[0])
             if self.partition_data["stayProfiles"]
             else 0
         )  # Supports multiple stay profiles. Assume first is arm home.
 
+    async def async_added_to_hass(self) -> None:
+        """Subscribe to arm/disarm failure notifications from IDS (via FCM)."""
+        await super().async_added_to_hass()
+        self.coordinator._register_arm_fail_cause_callback(self._arm_failure_callback)
+
+    def _arm_failure_callback(self, message: str) -> None:
+        """Store the latest arm/disarm failure reason for this panel."""
+        try:
+            self._last_arm_failure = json.loads(message)
+        except (TypeError, ValueError):
+            self._last_arm_failure = {"body": message}
+        self.schedule_update_ha_state()
+
     @property
     def available(self) -> bool:
         """Check if device is reporting online from api."""
         return bool(self.data["isOnline"])
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose the most recent arm/disarm failure reason, if any.
+
+        IDS confirms arm/disarm asynchronously: arm_site returns only that the
+        command was accepted, and the real reason for a failure arrives later
+        over FCM. Surfacing it here means automations can see why an arm failed
+        without a separate sensor.
+        """
+        failure = self._last_arm_failure or {}
+        return {
+            "last_arm_failure_reason": failure.get("body"),
+            "last_arm_failure_title": failure.get("title"),
+            "last_arm_failure_time": failure.get("timestamp"),
+        }
 
     @property
     def alarm_state(self) -> StateType:

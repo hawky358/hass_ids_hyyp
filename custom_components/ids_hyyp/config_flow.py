@@ -14,12 +14,15 @@ from homeassistant.const import CONF_EMAIL, CONF_PASSWORD, CONF_TIMEOUT, CONF_TO
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers.selector import selector
+from homeassistant.util import slugify
 
 from .const import (
     ATTR_ARM_CODE,
     ATTR_BYPASS_CODE,
     CONF_PKG,
+    CONF_ZONE_DEVICE_CLASSES,
     USER_ID,
+    DATA_COORDINATOR,
     DOMAIN,
     PKG_ADT_SECURE_HOME,
     PKG_IDS_HYYP,
@@ -29,9 +32,12 @@ from .const import (
     DEFAULT_POLL_TIME,
     POLLING_TIME_NEVER_POLL,
     POLLING_TIME_24_HOURS,
+    ZONE_DEVICE_CLASS_OPTIONS,
     IMEI,
     FCM_CREDENTIALS
 )
+
+ZONE_CLASS_PREFIX = "zone_class_"
 
 _LOGGER = logging.getLogger(__name__)
 DEFAULT_OPTIONS = {
@@ -134,11 +140,10 @@ class HyypConfigFlow(ConfigFlow, domain=DOMAIN):
         }
                 
         data_schema=vol.Schema(data_schema)
-        
-        EventCategory = {"1": "Emergency", "2": "User", "3": "Trouble", "4": "Information"}
+
         return self.async_show_form(
-            step_id="user", 
-            data_schema=data_schema, 
+            step_id="user",
+            data_schema=data_schema,
             errors=errors
         )
 
@@ -148,50 +153,105 @@ class HyypOptionsFlowHandler(OptionsFlow):
 
     def __init__(self, config_entry: ConfigEntry) -> None:
         """Initialize options flow."""
+        self._entry_id = config_entry.entry_id
         self.options = dict(config_entry.options)
+        # Map the dynamic per-zone field key -> real zone id, built when the
+        # form is shown and read back when it is submitted.
+        self._zone_field_to_id: dict[str, str] = {}
+
+    def _zone_fields(self) -> dict[str, str]:
+        """Return {field_key: zone_id} for every known zone, if entry is loaded.
+
+        The field key embeds the zone name so Home Assistant renders a readable
+        label, with the zone id appended to keep it unique.
+        """
+        fields: dict[str, str] = {}
+        data = self.hass.data.get(DOMAIN, {}).get(self._entry_id)
+        if not data:
+            return fields
+        coordinator = data[DATA_COORDINATOR]
+        for site_data in coordinator.data.values():
+            for partition in site_data.get("partitions", {}).values():
+                for zone_id, zone in partition.get("zones", {}).items():
+                    zone_name = zone.get("name") or f"zone {zone_id}"
+                    key = f"{ZONE_CLASS_PREFIX}{slugify(zone_name)}_{zone_id}"
+                    fields[key] = str(zone_id)
+        return fields
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
         """Manage Hyyp options."""
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            # Fold the per-zone dropdowns into a single nested mapping and keep
+            # the general options flat, so options stay tidy.
+            zone_device_classes: dict[str, str] = {}
+            data: dict[str, Any] = {}
+            for key, value in user_input.items():
+                if key.startswith(ZONE_CLASS_PREFIX):
+                    zone_id = self._zone_field_to_id.get(key)
+                    if zone_id and value and value != "none":
+                        zone_device_classes[zone_id] = value
+                else:
+                    data[key] = value
+            data[CONF_ZONE_DEVICE_CLASSES] = zone_device_classes
+            return self.async_create_entry(title="", data=data)
 
-        
-        options = vol.Schema(
-            {
-                vol.Optional(ATTR_ARM_CODE): str,
-                vol.Optional(ATTR_BYPASS_CODE): str,                   
-                vol.Optional(
-                    POLLING_TIME, 
-                    default=self.options.get(POLLING_TIME, str(DEFAULT_POLL_TIME))
-                    ): 
-                        selector({
-                            "select": {
-                                "options": [
-                                    {
-                                        "label" : "30 Secs (Default)",
-                                        "value" : str(DEFAULT_POLL_TIME)
-                                        
-                                    },       
-
-                                    {   
-                                        "label" : "24 Hours (For use with GSM Modules)",
-                                        "value" : str(POLLING_TIME_24_HOURS)
-                                        
-                                    },      
-                                    {
-                                        "label" : "Never* (For use with GSM Modules)",
-                                        "value" : str(POLLING_TIME_NEVER_POLL)
-                                        
-                                    },               
-                                    ],
-                                "mode": "dropdown",
-                                    }
-                        }),
-        
-            }
+        stored_classes: dict[str, str] = self.options.get(
+            CONF_ZONE_DEVICE_CLASSES, {}
         )
-        
+        self._zone_field_to_id = self._zone_fields()
 
-        return self.async_show_form(step_id="init", data_schema=options)
+        schema: dict[Any, Any] = {
+            vol.Optional(
+                ATTR_ARM_CODE,
+                description={"suggested_value": self.options.get(ATTR_ARM_CODE)},
+            ): str,
+            vol.Optional(
+                ATTR_BYPASS_CODE,
+                description={"suggested_value": self.options.get(ATTR_BYPASS_CODE)},
+            ): str,
+            vol.Optional(
+                POLLING_TIME,
+                default=self.options.get(POLLING_TIME, str(DEFAULT_POLL_TIME)),
+            ): selector(
+                {
+                    "select": {
+                        "options": [
+                            {
+                                "label": "30 Secs (Default)",
+                                "value": str(DEFAULT_POLL_TIME),
+                            },
+                            {
+                                "label": "24 Hours (For use with GSM Modules)",
+                                "value": str(POLLING_TIME_24_HOURS),
+                            },
+                            {
+                                "label": "Never* (For use with GSM Modules)",
+                                "value": str(POLLING_TIME_NEVER_POLL),
+                            },
+                        ],
+                        "mode": "dropdown",
+                    }
+                }
+            ),
+        }
+
+        # One dropdown per zone so the door/motion class is user-configurable
+        # instead of hardcoded.
+        for field_key, zone_id in self._zone_field_to_id.items():
+            schema[
+                vol.Optional(
+                    field_key,
+                    default=stored_classes.get(zone_id, "none"),
+                )
+            ] = selector(
+                {
+                    "select": {
+                        "options": ZONE_DEVICE_CLASS_OPTIONS,
+                        "mode": "dropdown",
+                    }
+                }
+            )
+
+        return self.async_show_form(step_id="init", data_schema=vol.Schema(schema))

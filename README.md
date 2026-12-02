@@ -18,7 +18,8 @@ IDS Hyyp integration for Home Assistant
 
 # Features
 
-- Zones now shown as seperate binary sensors. PIR = Clear / Motion Detected. Contacts = Open / Closed. User will need to extract their specific IDS zone id's that provided by HYYP, using a logger in binary_sensor.py
+- Zones now shown as separate binary sensors. PIR = Clear / Motion Detected. Contacts = Open / Closed.
+    - Each zone's device class (door, motion, window, etc.) is set per zone under the integration's **Configure** (options) screen — no code editing or hardcoded zone names required. Leave a zone on `none` for a plain on/off binary sensor.
 
 
 - Supports "Cell phone" type push notifications from IDS. These are the same as the notifications that you'd normally receive on your cellphone with the HYYP App.
@@ -64,10 +65,13 @@ IDS Hyyp integration for Home Assistant
 - Supports multiple sites and multiple partitions which are linked to your IDS Hyyp account.
 - Supports the "Alarm Control Panel" entity which is part of home assistant
 - Bypass of individual zones via switch entities
-    - Creates a `switch.[zone_name]` switch entity which can be used to toggle zone on/off (bypass).
-        - `True` / `ON` : Zone is ON i.e. not bypassed
-        - `False` / `OFF` : Zone is OFF i.e. bypassed 
-            - This will also show `OFF` if the zone is bypassed when armed as part of a stay profile
+    - Creates a `switch.[zone_name]_bypass` switch entity used to bypass a zone.
+        - `True` / `ON` : Zone is **bypassed** (disabled)
+        - `False` / `OFF` : Zone is **not bypassed** (active)
+            - A zone bypassed automatically by a stay profile still shows `OFF` here;
+              that state is reported separately via the `stay_bypassed` attribute.
+    - Turning the switch on/off only sends a command when the panel state actually
+      needs to change, so the switch and panel stay in sync.
 
     - `switch.[zone_name]` has several attributes which gives further information regarding the zone.<br>
     *Note that due to the polling time to the IDS server this currently only updates once every 30 seconds as a default. Polling is done since the IDS servers don't have any push implementation for alarm info. These sensor attributes may therefore be up to 30 seconds "late" or "missed".* *For GSM users the updates are per the configurations settings and shouldn't be relied on*
