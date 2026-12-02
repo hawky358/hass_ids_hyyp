@@ -2,7 +2,7 @@
   "domain": "ids_hyyp",
   "name": "IDS Hyyp (hawkMod)",
   "version": "1.9.0",
-  "documentation": "https://github.com/hawky358/hass_ids_hyyp",
+  "documentation": "https://git.toadcreek.capetown/toady/hass_ids_hyyp",
   "integration_type": "hub",
   "codeowners": ["@hawky358"],
   "requirements": ["pyhyypapihawkmod==1.5.2"],

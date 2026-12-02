@@ -202,7 +202,7 @@ class HyypArmedStateSensor(HyypPartitionEntity, SensorEntity):
     ) -> None:
         """Initialize the sensor."""
         super().__init__(coordinator, site_id, partition_id)
-        self._attr_name = f"{self.data['name']} {self.partition_data['name']} armed status:"
+        self._attr_name = f"{self.data['name']} {self.partition_data['name']} armed status"
         self._attr_unique_id = f"{self._site_id}_{partition_id}_armed_status"
 
     @property

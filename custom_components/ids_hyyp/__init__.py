@@ -49,7 +49,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.config_entries.async_update_entry(entry, options=options)
    
 
-    _fcm_credentials = entry.data[FCM_CREDENTIALS]
+    _fcm_credentials = entry.data.get(FCM_CREDENTIALS)
     hyyp_client = HyypClient(token=entry.data[CONF_TOKEN],
                              pkg=entry.data[CONF_PKG],
                              userid=entry.data[USER_ID],
@@ -84,9 +84,27 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
+        coordinator: HyypDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id][
+            DATA_COORDINATOR
+        ]
+        # Stop the background FCM push listener and close the HTTP session so a
+        # reload or removal does not leak the listener thread.
+        await hass.async_add_executor_job(_shutdown_client, coordinator.hyyp_client)
         hass.data[DOMAIN].pop(entry.entry_id)
 
     return unload_ok
+
+
+def _shutdown_client(client: HyypClient) -> None:
+    """Best-effort shutdown of the Hyyp client's listener and session."""
+    for method_name in ("restart_fcm_listener", "close_session"):
+        method = getattr(client, method_name, None)
+        if method is None:
+            continue
+        try:
+            method()
+        except Exception:  # noqa: BLE001 - best effort during teardown
+            _LOGGER.exception("Error during %s on unload", method_name)
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
