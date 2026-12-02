@@ -34,3 +34,6 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
+          # This is a custom (non-default) integration, so its domain is not in
+          # the Home Assistant brands repo; skip that check to keep CI green.
+          ignore: brands
